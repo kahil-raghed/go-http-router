@@ -21,28 +21,10 @@ type FunctionDispatcherFactory interface {
 	CreateFunctionDispatcher() FunctionDispatcher
 }
 
-type RouteHandler http.Handler
-
-type RouteHandlerFactory interface {
-	CreateRouteHandler(action any) http.Handler
-}
-
 // resolve an argument for function based on its type
 type ArgumentResolver interface {
 	Resolve(res http.ResponseWriter, req *http.Request, t reflect.Type) reflect.Value
 	CanResolve(t reflect.Type) bool
-}
-
-type ResultHandler interface {
-	HandleResults(res http.ResponseWriter, req *http.Request, results []reflect.Value)
-}
-
-type ResultErrorHandler interface {
-	HandleError(res http.ResponseWriter, req *http.Request, err error)
-}
-
-type PanicHandler interface {
-	HandlePanic(res http.ResponseWriter, req *http.Request, recover any)
 }
 
 type HttpMessageReader interface {
