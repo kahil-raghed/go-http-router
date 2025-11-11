@@ -41,12 +41,6 @@ type HttpMessageReaderWriter interface {
 	HttpMessageEncoder
 }
 
-type NextFunc func()
-
-type RequestMiddleware interface {
-	ServeHTTP(res http.ResponseWriter, req *http.Request, next NextFunc)
-}
-
 type Router interface {
 	Get(path string, handler any)
 
@@ -68,7 +62,7 @@ type Router interface {
 
 	AnyOf(methods []string, path string, handler any)
 
-	Group(string, func(Router))
+	Group(func(Router))
 
 	Middleware(RequestMiddleware) Router
 

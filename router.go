@@ -11,12 +11,11 @@ type ParamsBag map[string]string
 
 type RouterConfig struct {
 	interfaces.RouteHandlerFactory
+	interfaces.MiddlewareRunnerFactory
+	interfaces.PanicHandler
 }
 
 type Router struct {
-	groupPath        string
-	groupMiddlewares [][]interfaces.RequestMiddleware
-
 	tempPath        string
 	tempMiddlewares []interfaces.RequestMiddleware
 
@@ -59,9 +58,7 @@ func (r *Router) Options(path string, handler any) {
 
 func (r *Router) Method(method string, path string, action any) {
 	path = preparePath(path)
-	handler := r.Config.RouteHandlerFactory.CreateRouteHandler(action)
-	r.mux.Handle(fmt.Sprintf("%s %s", method, path), handler)
-	r.resetState()
+	r._Handle(fmt.Sprintf("%s %s", method, path), action)
 }
 
 // var anyMethods = []string{
@@ -74,8 +71,19 @@ func (r *Router) Method(method string, path string, action any) {
 
 func (r *Router) Any(path string, action any) {
 	path = preparePath(path)
+	r._Handle(path, action)
+}
+
+func (r *Router) _Handle(pattern string, action any) {
 	handler := r.Config.RouteHandlerFactory.CreateRouteHandler(action)
-	r.mux.Handle(path, handler)
+	r._HandleHTTP(pattern, handler)
+}
+
+func (r *Router) _HandleHTTP(pattern string, handler http.Handler) {
+	if len(r.tempMiddlewares) > 0 {
+		handler = r.Config.MiddlewareRunnerFactory.NewMiddlewareRunner(r.tempMiddlewares, handler)
+	}
+	r.mux.Handle(pattern, handler)
 	r.resetState()
 }
 
@@ -104,14 +112,30 @@ func (b *Router) Middlewares(middlewares []interfaces.RequestMiddleware) interfa
 	return b
 }
 
-func (b *Router) Group(path string, groupFn func(interfaces.Router)) {
-	path = preparePath(path)
-	rootMux := b.mux
-	b.mux = http.NewServeMux()
-	groupFn(b)
+func (r *Router) Group(groupFn func(interfaces.Router)) {
 
-	rootMux.Handle(path+"/", http.StripPrefix(path, b.mux))
-	b.mux = rootMux
+	// save state
+	parentMux := r.mux
+	path := preparePath(r.tempPath)
+	middlewares := r.tempMiddlewares
+
+	r.resetState()
+
+	childMux := http.NewServeMux()
+	r.mux = childMux
+
+	groupFn(r)
+	r.mux = parentMux
+	r.tempMiddlewares = middlewares
+
+	var handler http.Handler = childMux
+	if path != "/" {
+		handler = http.StripPrefix(path, childMux)
+	} else {
+		path = ""
+	}
+
+	r._HandleHTTP(path+"/", handler)
 }
 
 // func handleWithMiddlewares(middlewares []interfaces.RequestMiddleware, handler http.Handler) http.Handler {
@@ -121,11 +145,18 @@ func (b *Router) Group(path string, groupFn func(interfaces.Router)) {
 // 	return handler
 // }
 
-func (b *Router) resetState() {
-	b.tempMiddlewares = nil
-	b.tempPath = ""
+func (r *Router) resetState() {
+	r.tempMiddlewares = nil
+	r.tempPath = ""
 }
 
-func (b *Router) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	b.mux.ServeHTTP(w, r)
+func (r *Router) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	handlePanic := func() {
+		err := recover()
+		if err != nil {
+			r.Config.PanicHandler.HandlePanic(res, req, err)
+		}
+	}
+	defer handlePanic()
+	r.mux.ServeHTTP(res, req)
 }
