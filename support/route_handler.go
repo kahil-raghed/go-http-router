@@ -3,8 +3,8 @@ package support
 import (
 	"net/http"
 
+	"gitlab.com/kahilraghed/go-http-router/httptypes"
 	"gitlab.com/kahilraghed/go-http-router/interfaces"
-	httpmessageconverters "gitlab.com/kahilraghed/go-http-router/support/http_message_converters"
 )
 
 type RouteHandlerFactory struct {
@@ -24,6 +24,9 @@ func (f *RouteHandlerFactory) CreateRouteHandler(action any) http.Handler {
 type RouteHandlerConfig struct {
 	FunctionDispatcher interfaces.FunctionDispatcher
 	ResultHandler      interfaces.ResultHandler
+	HttpMessageEncoder interfaces.HttpMessageEncoder
+	ResultErrorHandler interfaces.ResultErrorHandler
+	ResponseWriter     interfaces.ResponseWriter
 }
 
 type RouteHandler struct {
@@ -43,29 +46,31 @@ func NewRouteHandler(
 }
 
 func (h *RouteHandler) ServeHTTP(res http.ResponseWriter, req *http.Request) {
+	var httpResponse interfaces.HttpResponse
+
 	results, err := h.config.FunctionDispatcher.Dispatch(res, req, h.action)
 	if err != nil {
 		h.handleErrors(res, req, err)
 		return
 	}
 
-	h.config.ResultHandler.HandleResults(res, req, results)
+	returnValue, err := h.config.ResultHandler.HandleResults(res, req, results)
+
+	if err != nil {
+		h.handleErrors(res, req, err)
+		return
+	}
+
+	httpResponse, isHttpResponse := returnValue.(interfaces.HttpResponse)
+
+	if !isHttpResponse {
+		httpResponse = httptypes.NewHttpResponse(http.StatusOK, returnValue, "")
+	}
+
+	h.config.ResponseWriter.WriteResponse(res, req, httpResponse)
 }
 
 func (h *RouteHandler) handleErrors(res http.ResponseWriter, req *http.Request, err error) {
-	switch err {
-	case httpmessageconverters.ErrUnsupportedRequestContentType:
-		res.WriteHeader(http.StatusUnsupportedMediaType)
-		return
-	case httpmessageconverters.ErrInvalidRequest:
-		res.WriteHeader(http.StatusUnprocessableEntity)
-	}
-}
-
-func (h *RouteHandler) runMiddleware(
-	res http.ResponseWriter,
-	req *http.Request,
-	middleware interfaces.RequestMiddleware,
-) {
-
+	httpResponse := h.config.ResultErrorHandler.HandleError(res, req, err)
+	h.config.ResponseWriter.WriteResponse(res, req, httpResponse)
 }

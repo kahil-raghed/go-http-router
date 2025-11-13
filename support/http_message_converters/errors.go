@@ -16,3 +16,12 @@ const (
 	ErrResponseMarshalFailed = HttpConverterError("failed to marshal response")
 	ErrResponseWriteFailed   = HttpConverterError("failed to write response")
 )
+
+type SchemaError struct {
+	Target any
+}
+
+func (err *SchemaError) Error() string {
+
+	return "request don't match type the required schema"
+}

@@ -3,13 +3,9 @@ package support
 import (
 	"net/http"
 	"reflect"
-
-	"gitlab.com/kahilraghed/go-http-router/interfaces"
 )
 
 type ResultHandlerConfig struct {
-	interfaces.HttpMessageEncoder
-	interfaces.ResultErrorHandler
 }
 
 type ResultHandler struct {
@@ -22,27 +18,24 @@ func NewResultHandler(config *ResultHandlerConfig) *ResultHandler {
 	}
 }
 
-func (r *ResultHandler) HandleResults(res http.ResponseWriter, req *http.Request, results []reflect.Value) {
-	var returnValue any
+func (r *ResultHandler) HandleResults(res http.ResponseWriter, req *http.Request, results []reflect.Value) (any, error) {
+	var responseBody any
 	var err error
 
-	if len(results) > 0 {
-		returnValue = results[0].Interface()
-	}
-	if len(results) > 1 {
+	switch len(results) {
+	case 0:
+		return nil, nil
+	case 1:
+		result := results[0]
+		if result.Type().Implements(reflect.TypeOf((*error)(nil)).Elem()) {
+			err, _ = result.Interface().(error)
+		} else {
+			responseBody = result.Interface()
+		}
+	case 2:
+		responseBody = results[0].Interface()
 		err, _ = results[1].Interface().(error)
 	}
 
-	if err != nil {
-		r.ResultHandlerConfig.ResultErrorHandler.HandleError(res, req, err)
-		return
-	}
-
-	data, err := r.ResultHandlerConfig.HttpMessageEncoder.EncodeMessageAndSetContentType(res, req, returnValue)
-
-	if err != nil {
-		panic("unexpected encoding error")
-	}
-	res.WriteHeader(http.StatusOK)
-	res.Write(data)
+	return responseBody, err
 }

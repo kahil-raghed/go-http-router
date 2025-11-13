@@ -23,13 +23,21 @@ func (m *AttachHeaderMiddleware) ServeHTTP(res http.ResponseWriter, req *http.Re
 func TestRouter(t *testing.T) {
 	r := httprouter.BuildRouter().Build()
 
-	r.Middlewares([]interfaces.RequestMiddleware{&AttachHeaderMiddleware{"Test"}, &AttachHeaderMiddleware{"Test2"}}).Get("/hello", func() string {
-		return "Hello"
-	})
-
+	r.
+		Middlewares([]interfaces.RequestMiddleware{&AttachHeaderMiddleware{"Test"}, &AttachHeaderMiddleware{"Test2"}}).
+		Get("/hello", func() string {
+			return "Hello"
+		})
+	r.
+		Prefix("/parent").
+		Group(func(r interfaces.Router) {
+			r.Get("/child", func() string {
+				return "child"
+			})
+		})
 	server := httptest.NewServer(r)
 
-	resp, err := server.Client().Get(server.URL + "/hello")
+	resp, err := server.Client().Get(server.URL + "/parent/child")
 	if err != nil {
 		t.Fatal(err)
 	}

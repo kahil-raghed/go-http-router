@@ -5,10 +5,15 @@ import (
 	"reflect"
 )
 
-type HttpError interface {
-	error
+type HttpResponse interface {
 	StatusCode() int
-	ErrorMessage() string
+	Type() string
+	Body() any
+}
+
+type HttpError interface {
+	HttpResponse
+	error
 }
 
 type ParamsBag map[string]string

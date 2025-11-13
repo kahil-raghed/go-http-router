@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"reflect"
 
+	"github.com/go-playground/validator/v10"
 	"gitlab.com/kahilraghed/go-http-router/interfaces"
 )
 
@@ -27,6 +28,7 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 	numIn := typeOfTarget.NumIn()
 	var err error
 	arguments := make([]reflect.Value, numIn)
+	var bodyPtr any = nil
 	for i := 0; i < numIn; i++ {
 		fieldType := typeOfTarget.In(i)
 		switch fieldType {
@@ -35,12 +37,9 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 		case reflect.TypeOf(req):
 			arguments[i] = reflect.ValueOf(req)
 		default:
-			if fieldType.Kind() == reflect.Pointer {
-				arguments[i] = reflect.New(fieldType.Elem())
-				err = fd.HttpMessageReader.ReadAndUnmarshalRequest(req, arguments[i].Interface())
-			} else {
-				arguments[i] = reflect.New(fieldType)
-				err = fd.HttpMessageReader.ReadAndUnmarshalRequest(req, arguments[i].Interface())
+			bodyPtr, err = fd._resolveBody(req, fieldType)
+			arguments[i] = reflect.ValueOf(bodyPtr)
+			if fieldType.Kind() != reflect.Pointer {
 				arguments[i] = arguments[i].Elem()
 			}
 			if err != nil {
@@ -48,6 +47,33 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 			}
 		}
 	}
+
+	if bodyPtr != nil && reflect.TypeOf(bodyPtr).Elem().Kind() == reflect.Struct {
+		err := validator.New().Struct(bodyPtr)
+
+		switch err := err.(type) {
+		case *validator.InvalidValidationError:
+		case validator.ValidationErrors:
+			return nil, err
+		case nil:
+		}
+
+	}
+
 	return reflect.ValueOf(target).Call(arguments), nil
 
+}
+
+func (fd *FunctionDispatcher) _resolveBody(req *http.Request, fieldType reflect.Type) (any, error) {
+
+	isPointerField := fieldType.Kind() == reflect.Pointer
+	if isPointerField {
+		fieldType = fieldType.Elem()
+	}
+	bodyPtr := reflect.New(fieldType)
+	err := fd.HttpMessageReader.ReadAndUnmarshalRequest(req, bodyPtr)
+	if err != nil {
+		return nil, err
+	}
+	return bodyPtr, nil
 }

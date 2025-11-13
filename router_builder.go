@@ -15,6 +15,7 @@ type RouterBuilder struct {
 	resultHandler           interfaces.ResultHandler
 	panicHandler            interfaces.PanicHandler
 	resultErrorHandler      interfaces.ResultErrorHandler
+	responseWriter          interfaces.ResponseWriter
 	routeHandlerFactory     interfaces.RouteHandlerFactory
 	middlewareRunnerFactory interfaces.MiddlewareRunnerFactory
 }
@@ -63,10 +64,7 @@ func (b *RouterBuilder) FunctionDispatcher(functionDispatcher interfaces.Functio
 
 func (b *RouterBuilder) _GetResultHandler() interfaces.ResultHandler {
 	if b.resultHandler == nil {
-		b.resultHandler = support.NewResultHandler(&support.ResultHandlerConfig{
-			HttpMessageEncoder: b._GetHttpMessageWriter(),
-			ResultErrorHandler: b._GetResultErrorHandler(),
-		})
+		b.resultHandler = support.NewResultHandler(&support.ResultHandlerConfig{})
 	}
 	return b.resultHandler
 }
@@ -112,11 +110,28 @@ func (b *RouterBuilder) ResultErrorHandler(resultErrorHandler interfaces.ResultE
 	return b
 }
 
+func (b *RouterBuilder) _GetResponseWriter() interfaces.ResponseWriter {
+	if b.responseWriter == nil {
+		b.responseWriter = support.NewResponseWriter(
+			b._GetHttpMessageWriter(),
+		)
+	}
+	return b.responseWriter
+}
+
+func (b *RouterBuilder) ResponseWriter(responseWriter interfaces.ResponseWriter) *RouterBuilder {
+	b.responseWriter = responseWriter
+	return b
+}
+
 func (b *RouterBuilder) _GetRouteHandlerFactory() interfaces.RouteHandlerFactory {
 	if b.routeHandlerFactory == nil {
 		b.routeHandlerFactory = support.NewRouteHandlerFactory(&support.RouteHandlerConfig{
 			FunctionDispatcher: b._GetFunctionDispatcher(),
 			ResultHandler:      b._GetResultHandler(),
+			HttpMessageEncoder: b._GetHttpMessageWriter(),
+			ResultErrorHandler: b._GetResultErrorHandler(),
+			ResponseWriter:     b._GetResponseWriter(),
 		})
 	}
 	return b.routeHandlerFactory
