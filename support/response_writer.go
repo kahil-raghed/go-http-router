@@ -21,7 +21,7 @@ func (r *ResponseWriter) WriteResponse(res http.ResponseWriter, req *http.Reques
 	var bytes []byte = nil
 
 	if body != nil {
-		encodeResult, err := r.EncodeMessageAndSetContentType(res, req, response.Body)
+		encodeResult, err := r.EncodeMessageAndSetContentType(res, req, body)
 		bytes = encodeResult
 		if err != nil {
 			panic("Failed to write response")

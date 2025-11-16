@@ -32,7 +32,7 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 	for i := 0; i < numIn; i++ {
 		fieldType := typeOfTarget.In(i)
 		switch fieldType {
-		case reflect.TypeOf(res):
+		case reflect.TypeOf((*http.ResponseWriter)(nil)).Elem():
 			arguments[i] = reflect.ValueOf(res)
 		case reflect.TypeOf(req):
 			arguments[i] = reflect.ValueOf(req)
@@ -70,7 +70,7 @@ func (fd *FunctionDispatcher) _resolveBody(req *http.Request, fieldType reflect.
 	if isPointerField {
 		fieldType = fieldType.Elem()
 	}
-	bodyPtr := reflect.New(fieldType)
+	bodyPtr := reflect.New(fieldType).Interface()
 	err := fd.HttpMessageReader.ReadAndUnmarshalRequest(req, bodyPtr)
 	if err != nil {
 		return nil, err
