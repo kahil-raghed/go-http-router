@@ -38,10 +38,7 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 			arguments[i] = reflect.ValueOf(req)
 		default:
 			bodyPtr, err = fd._resolveBody(req, fieldType)
-			arguments[i] = reflect.ValueOf(bodyPtr)
-			if fieldType.Kind() != reflect.Pointer {
-				arguments[i] = arguments[i].Elem()
-			}
+			arguments[i] = reflect.ValueOf(bodyPtr).Elem()
 			if err != nil {
 				return nil, err
 			}
@@ -66,10 +63,6 @@ func (fd *FunctionDispatcher) Dispatch(res http.ResponseWriter, req *http.Reques
 
 func (fd *FunctionDispatcher) _resolveBody(req *http.Request, fieldType reflect.Type) (any, error) {
 
-	isPointerField := fieldType.Kind() == reflect.Pointer
-	if isPointerField {
-		fieldType = fieldType.Elem()
-	}
 	bodyPtr := reflect.New(fieldType).Interface()
 	err := fd.HttpMessageReader.ReadAndUnmarshalRequest(req, bodyPtr)
 	if err != nil {

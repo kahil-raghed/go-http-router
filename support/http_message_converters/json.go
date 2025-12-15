@@ -16,7 +16,7 @@ func NewJsonHttpMessageConverter() *JsonHttpMessageConverter {
 	return &JsonHttpMessageConverter{}
 }
 
-func (j *JsonHttpMessageConverter) ReadAndUnmarshalRequest(req *http.Request, target interface{}) error {
+func (j *JsonHttpMessageConverter) ReadAndUnmarshalRequest(req *http.Request, target any) error {
 	if !j.SupportsRequest(req) {
 		return ErrUnsupportedRequestContentType
 	}

@@ -1,10 +1,12 @@
 package test
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
-	"reflect"
 	"testing"
 
 	"github.com/go-playground/validator/v10"
@@ -14,44 +16,29 @@ import (
 // fakeReader is a test double for interfaces.HttpMessageReader.
 // Adjust it if the real interface has more methods.
 type fakeReader struct {
-    t      *testing.T
-    toFill any
-    err    error
-    called bool
+	t      *testing.T
+	toFill any
+	err    error
+	called bool
 }
 
 func (fr *fakeReader) SupportsRequest(
-    r *http.Request,
+	r *http.Request,
 ) bool {
-    // For tests we can just say we support everything.
-    return true
+	// For tests we can just say we support everything.
+	return true
 }
 
 func (fr *fakeReader) ReadAndUnmarshalRequest(
-    r *http.Request,
-    v any,
+	r *http.Request,
+	v any,
 ) error {
-    fr.called = true
-    if fr.err != nil {
-        return fr.err
-    }
+	fr.called = true
+	bytes, _ := io.ReadAll(r.Body)
 
-    if fr.toFill != nil {
-        src := reflect.ValueOf(fr.toFill)
-        dst := reflect.ValueOf(v)
+	json.Unmarshal(bytes, v)
 
-        if src.Kind() != reflect.Pointer ||
-            dst.Kind() != reflect.Pointer {
-            fr.t.Fatalf(
-                "fakeReader expects pointer types, got src %T, dst %T",
-                fr.toFill,
-                v,
-            )
-        }
-
-        dst.Elem().Set(src.Elem())
-    }
-    return nil
+	return nil
 }
 
 func TestFunctionDispatcher_Dispatch_RequestAndPointerBody(t *testing.T) {
@@ -59,8 +46,13 @@ func TestFunctionDispatcher_Dispatch_RequestAndPointerBody(t *testing.T) {
 		Name string `json:"name"`
 	}
 
+	body := `{"name": "foo"}`
+
+	type HandlerBody = *Body
+
 	var gotReq *http.Request
-	var gotBody *Body
+	var gotBody HandlerBody
+	var nullBody HandlerBody
 
 	reader := &fakeReader{
 		t:      t,
@@ -71,13 +63,14 @@ func TestFunctionDispatcher_Dispatch_RequestAndPointerBody(t *testing.T) {
 		HttpMessageReader: reader,
 	})
 
-	handler := func(r *http.Request, b *Body) string {
+	handler := func(r *http.Request, b HandlerBody) string {
 		gotReq = r
 		gotBody = b
 		return "ok"
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/test", nil)
+	req := httptest.NewRequest(http.MethodPost, "/test", bytes.NewReader([]byte(body)))
+	req.Header.Set("Content-Type", "application/json")
 	res := httptest.NewRecorder()
 
 	out, err := fd.Dispatch(res, req, handler)
@@ -93,7 +86,7 @@ func TestFunctionDispatcher_Dispatch_RequestAndPointerBody(t *testing.T) {
 		t.Fatal("expected same *http.Request in handler")
 	}
 
-	if gotBody == nil || gotBody.Name != "foo" {
+	if gotBody == nullBody || gotBody.Name != "foo" {
 		t.Fatalf("unexpected body: %#v", gotBody)
 	}
 
