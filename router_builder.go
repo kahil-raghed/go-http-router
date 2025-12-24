@@ -26,7 +26,19 @@ func BuildRouter() *RouterBuilder {
 
 func (b *RouterBuilder) _GetHttpMessageReader() interfaces.HttpMessageReader {
 	if b.httpMessageReader == nil {
-		b.httpMessageReader = httpmessageconverters.NewDelegateHttpMessageConverter()
+		jsonConverter := httpmessageconverters.NewJsonHttpMessageConverter()
+
+		formUrlEncodedConverter := httpmessageconverters.NewFormUrlEncodedHttpMessageConverter()
+
+		readers := []interfaces.HttpMessageReader{
+			jsonConverter,
+			formUrlEncodedConverter,
+		}
+
+		b.httpMessageReader = httpmessageconverters.NewDelegateHttpMessageConverter(
+			readers,
+			jsonConverter,
+		)
 	}
 	return b.httpMessageReader
 }
@@ -37,10 +49,9 @@ func (b *RouterBuilder) HttpMessageReader(httpMessageReader interfaces.HttpMessa
 }
 
 func (b *RouterBuilder) _GetHttpMessageWriter() interfaces.HttpMessageEncoder {
-	if b.httpMessageWriter == nil {
-		b.httpMessageWriter = httpmessageconverters.NewDelegateHttpMessageConverter()
-	}
-	return b.httpMessageWriter
+	jsonConverter := httpmessageconverters.NewJsonHttpMessageConverter()
+
+	return jsonConverter
 }
 
 func (b *RouterBuilder) HttpMessageWriter(httpMessageWriter interfaces.HttpMessageEncoder) *RouterBuilder {

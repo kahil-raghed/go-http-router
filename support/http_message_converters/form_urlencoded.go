@@ -10,6 +10,10 @@ import (
 type FormUrlEncodedHttpMessageConverter struct {
 }
 
+func NewFormUrlEncodedHttpMessageConverter() *FormUrlEncodedHttpMessageConverter {
+	return &FormUrlEncodedHttpMessageConverter{}
+}
+
 func (j *FormUrlEncodedHttpMessageConverter) ReadAndUnmarshalRequest(req *http.Request, target any) error {
 	if !j.SupportsRequest(req) {
 		return ErrUnsupportedRequestContentType

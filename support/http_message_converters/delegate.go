@@ -13,13 +13,13 @@ type DelegateHttpMessageConverter struct {
 	Writer  interfaces.HttpMessageEncoder
 }
 
-func NewDelegateHttpMessageConverter() *DelegateHttpMessageConverter {
-	jsonConverter := NewJsonHttpMessageConverter()
+func NewDelegateHttpMessageConverter(
+	parsers []interfaces.HttpMessageReader,
+	writer interfaces.HttpMessageEncoder,
+) *DelegateHttpMessageConverter {
 	return &DelegateHttpMessageConverter{
-		Parsers: []interfaces.HttpMessageReader{
-			jsonConverter,
-		},
-		Writer: jsonConverter,
+		Parsers: parsers,
+		Writer:  writer,
 	}
 }
 
