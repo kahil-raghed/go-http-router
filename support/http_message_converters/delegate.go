@@ -1,59 +1,67 @@
 package httpmessageconverters
 
-// type DelegateHttpMessageConverter struct {
-// 	Parsers []interfaces.HttpMessageReader
-// 	Writer  interfaces.HttpMessageEncoder
-// }
+import (
+	"encoding/json"
+	"io"
+	"net/http"
 
-// func NewDelegateHttpMessageConverter() *DelegateHttpMessageConverter {
-// 	jsonConverter := NewJsonHttpMessageConverter()
-// 	return &DelegateHttpMessageConverter{
-// 		Parsers: []interfaces.HttpMessageReader{
-// 			jsonConverter,
-// 		},
-// 		Writer: jsonConverter,
-// 	}
-// }
+	"gitlab.com/kahilraghed/go-http-router/interfaces"
+)
 
-// func (j *DelegateHttpMessageConverter) ReadAndUnmarshalRequest(req http.Request, target interface{}) error {
+type DelegateHttpMessageConverter struct {
+	Parsers []interfaces.HttpMessageReader
+	Writer  interfaces.HttpMessageEncoder
+}
 
-// 	converterer := j.findConverterer(&req)
-// 	if converterer == nil {
-// 		return ErrUnsupportedRequestContentType
-// 	}
+func NewDelegateHttpMessageConverter() *DelegateHttpMessageConverter {
+	jsonConverter := NewJsonHttpMessageConverter()
+	return &DelegateHttpMessageConverter{
+		Parsers: []interfaces.HttpMessageReader{
+			jsonConverter,
+		},
+		Writer: jsonConverter,
+	}
+}
 
-// 	bytes, err := io.ReadAll(req.Body)
-// 	defer req.Body.Close()
-// 	if err != nil {
-// 		return ErrReadFailed
-// 	}
+func (j *DelegateHttpMessageConverter) ReadAndUnmarshalRequest(req *http.Request, target any) error {
 
-// 	err = json.Unmarshal(bytes, target)
-// 	if err != nil {
-// 		return ErrUnmarshalFailed
-// 	}
+	converterer := j.findConverterer(req)
+	if converterer == nil {
+		return ErrUnsupportedRequestContentType
+	}
 
-// 	return nil
-// }
+	bytes, err := io.ReadAll(req.Body)
+	defer req.Body.Close()
+	if err != nil {
+		return ErrReadFailed
+	}
 
-// func (delegateHttpMessageConverter *DelegateHttpMessageConverter) findConverterer(req *http.Request) interfaces.HttpMessageReader {
-// 	for _, converter := range delegateHttpMessageConverter.Parsers {
-// 		if converter.SupportsRequest(req) {
-// 			return converter
-// 		}
-// 	}
-// 	return nil
-// }
+	err = json.Unmarshal(bytes, target)
+	if err != nil {
+		return ErrUnmarshalFailed
+	}
 
-// func (delegateHttpMessageConverter *DelegateHttpMessageConverter) SupportsRequest(req *http.Request) bool {
-// 	for _, converter := range delegateHttpMessageConverter.Parsers {
-// 		if converter.SupportsRequest(req) {
-// 			return true
-// 		}
-// 	}
-// 	return false
-// }
+	return nil
+}
 
-// func (delegateHttpMessageConverter *DelegateHttpMessageConverter) MarshalAndWriteResponse(writer http.ResponseWriter, target interface{}) error {
-// 	return delegateHttpMessageConverter.Writer.EncodeMessage(writer, target)
-// }
+func (delegateHttpMessageConverter *DelegateHttpMessageConverter) SupportsRequest(req *http.Request) bool {
+	for _, converter := range delegateHttpMessageConverter.Parsers {
+		if converter.SupportsRequest(req) {
+			return true
+		}
+	}
+	return false
+}
+
+func (delegateHttpMessageConverter *DelegateHttpMessageConverter) EncodeMessageAndSetContentType(res http.ResponseWriter, req *http.Request, target any) ([]byte, error) {
+	return delegateHttpMessageConverter.Writer.EncodeMessageAndSetContentType(res, req, target)
+}
+
+func (delegateHttpMessageConverter *DelegateHttpMessageConverter) findConverterer(req *http.Request) interfaces.HttpMessageReader {
+	for _, converter := range delegateHttpMessageConverter.Parsers {
+		if converter.SupportsRequest(req) {
+			return converter
+		}
+	}
+	return nil
+}
